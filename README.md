@@ -449,6 +449,9 @@ Les étapes du processus de retouche du graphe de mosaïquage sont :
 * Retouche semi-automatique
   * choisir une première OPI de travail avec "Select an OPI", puis une seconde avec "Select a 2nd OPI"
   * démarrer la retouche semi-auto ("Semi-auto patch"), appuyer sur la touche "Majuscule" du clavier pour terminer la saisie
+
+* Retouche ilôt
+  * choisir une première OPI de travail avec "Select an OPI", puis une seconde avec "Select a 2nd OPI"
   * démarrer la retouche ilôt ("Isle patch"), appuyer sur la touche "Majuscule" du clavier pour terminer la saisie
 
 * annuler ou refaire la retouche en utilisant les outils "undo", "redo"
