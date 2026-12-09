@@ -105,7 +105,7 @@ async function postVector(req, _res, next) {
     debug(error);
     req.error = {
       code: 404,
-      function: 'postVector',
+      function: 'readCRS',
       msg: error.toString(),
     };
   }
@@ -126,12 +126,7 @@ async function postVector(req, _res, next) {
   };
 
   try {
-    const crsCache = (await db.getCrsFromIdBranch(req.client, idBranch)).crs;
-    if (crs !== crsCache) {
-      throw new Error(`CRS of file is different of crs view. File '${name}' not load.`);
-    }
-
-    const NewVector = await db.insertLayer(req.client,
+    const vectorInserted = await db.insertLayer(req.client,
       idBranch,
       name,
       params.json,
@@ -140,8 +135,8 @@ async function postVector(req, _res, next) {
 
     req.result = {
       json: {
-        msg: `vector '${name}' (${NewVector.features.length} feature(s)) ajouté.`,
-        id: NewVector.id,
+        msg: `vector '${name}' (${vectorInserted.features.length} feature(s)) ajouté.`,
+        id: vectorInserted.id,
         crs,
         style,
       },
@@ -149,12 +144,12 @@ async function postVector(req, _res, next) {
     };
   } catch (error) {
     debug(error);
-    // to adapte later on
-    if (error.constraint === 'styles_name') {
+    if (error.constraint === 'layers_name_id_branch_key'
+      || error.constraint === 'styles_name') {
       req.error = {
         json: {
-          msg: 'A vector with this name already exists.',
-          function: 'insertVector',
+          msg: 'A layer with this name already exists.',
+          function: 'insertLayer',
         },
         code: 406,
       };
@@ -162,7 +157,7 @@ async function postVector(req, _res, next) {
       req.error = {
         json: {
           msg: error.toString(),
-          function: 'insertVector',
+          function: 'insertLayer',
         },
         code: 406,
       };

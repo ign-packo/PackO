@@ -86,14 +86,8 @@ router.post('/:idBranch/vector', encapBody.bind({ keyName: 'json' }),
       .exists().withMessage(createErrMsg.missingParameter('idBranch'))
       .custom((value, { req }) => req.result.getBranches.includes(Number(value)))
       .withMessage(createErrMsg.invalidParameter('idBranch')),
-  ],
-  validateParams,
-  vector.getVectors.bind({ column: 'name' }),
-  [
     query('name')
-      .exists().withMessage(createErrMsg.missingParameter('name'))
-      .custom((value, { req }) => !req.result.getVectors.includes(value))
-      .withMessage(createErrMsg.invalidParameter('name')),
+      .exists().withMessage(createErrMsg.missingParameter('name')),
     body('json')
       .exists().withMessage(createErrMsg.missingBody),
     ...vectorToSave,

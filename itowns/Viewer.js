@@ -87,16 +87,13 @@ function getEpsgPrj(prj) {
     return `EPSG::${match[1]}`;
   }
 
-  // Special case of the provided file EPSG 2154.
-  if (/^\s*PROJCS\s*\[\s*"RGF93_Lambert_93"/i.test(prj)) {
-    return 'EPSG::2154';
-  }
-  // ESRI:102110 mapped in EPSG:2154
-  if (/^\s*PROJCS\s*\[\s*"RGF_1993_Lambert_93"/i.test(prj)) {
+  // Special case of the provided file EPSG 2154 or ESRI:102110 mapped in EPSG:2154
+  if (/^\s*PROJCS\s*\[\s*"RGF93_Lambert_93"/i.test(prj)
+    || /^\s*PROJCS\s*\[\s*"RGF_1993_Lambert_93"/i.test(prj)) {
     return 'EPSG::2154';
   }
 
-  return 'EPSG::4326'; // Unrecognized system = default system
+  return undefined;
 }
 
 function coloringAlerts(properties) {
@@ -108,13 +105,6 @@ function coloringAlerts(properties) {
   }
   return alertUncheckedColor;
 }
-
-// function changeLayerStyle(config) {
-//   const { style } = config;
-//   style.fill.color = coloringAlerts;
-//   style.point.color = coloringAlerts;
-//   style.stroke.color = coloringAlerts;
-// }
 
 function changeLayerStyle(config, idSelected, oldStyle) {
   const { style } = config;
@@ -588,8 +578,19 @@ class Viewer {
                 shp.parseShp(data[layerName].shp),
                 shp.parseDbf(data[layerName].dbf),
               ]);
-              const epsg = getEpsgPrj(data[layerName].prj);
-              resData.crs = { type: 'name', properties: { name: `urn:ogc:def:crs:${epsg}` } };
+              let espgName = getEpsgPrj(data[layerName].prj);
+              if (espgName === undefined) {
+                // Unrecognized system
+                const ms = `Projection de '${layerName}' non déterminée.\n`
+                  + 'Voulez-vous que les données soit affichées dans la projection du chantier?';
+                if (window.confirm(ms)) {
+                  espgName = 'EPSG::2154';
+                } else {
+                  const errMs = `Données '${layerName}' non affichées, projection non déterminée.`;
+                  throw new Error(errMs);
+                }
+              }
+              resData.crs = { type: 'name', properties: { name: `urn:ogc:def:crs:${espgName}` } };
             }
           }
           if (resData) {
@@ -607,6 +608,12 @@ class Viewer {
                 forcedExtentCrs: crs !== 'EPSG:4978' ? crs : 'EPSG:4326',
               },
             };
+            if (resData.features.length === 0) {
+              throw new Error('No geometric objects are present in the file.');
+            }
+            if (resData.features.some((feat) => feat.geometry === null)) {
+              throw new Error(`File ${layerName} has at least one feature with no geometry.`);
+            }
             itowns.GeoJsonParser.parse(resData, options).then(() => {
               console.log(`-> Layer '${layerName}' dropped`);
 
@@ -617,11 +624,7 @@ class Viewer {
               });
             });
           }
-        } catch (err) {
-          let error = err;
-          if (err.message.includes("Cannot read properties of null (reading 'type')")) {
-            error = new Error(`File ${layerName} has at least one feature with no geometry.`);
-          }
+        } catch (error) {
           error.name = 'drag&dropError';
           _view.dispatchEvent({
             type: 'error',

@@ -150,24 +150,6 @@ describe('route/vector.js', () => {
           });
       });
     });
-    describe('body: with crs different of the cache', () => {
-      it('should return an error', (done) => {
-        const vectNoCrs = JSON.parse(JSON.stringify(vector));
-        delete vectNoCrs.crs;
-        chai.request(app)
-          .post(`/${idBranch[testBranchName]}/vector`)
-          .query({ name: 'vector1' })
-          .send(vectNoCrs)
-          .end((err, res) => {
-            should.not.exist(err);
-            res.should.have.status(406);
-            const resJson = JSON.parse(res.text);
-            resJson.should.have.property('msg').equal("Error: CRS of file is different of crs view. File 'vector1' not load.");
-            resJson.should.have.property('function').equal('insertVector');
-            done();
-          });
-      });
-    });
     describe('body: json from monitor', () => {
       it('should send the vector and return name and id of the vector added', (done) => {
         chai.request(app)
@@ -193,10 +175,10 @@ describe('route/vector.js', () => {
           .send(vector)
           .end((err, res) => {
             should.not.exist(err);
-            res.should.have.status(400);
+            res.should.have.status(406);
             const resJson = JSON.parse(res.text);
-            resJson.should.be.an('array').to.have.lengthOf(1);
-            resJson[0].should.have.property('status').equal("Le paramètre 'name' n'est pas valide.");
+            resJson.should.have.property('msg').equal('A layer with this name already exists.');
+            resJson.should.have.property('function').equal('insertLayer');
             done();
           });
       });
