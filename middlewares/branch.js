@@ -241,15 +241,18 @@ async function merge(req, res, next) {
       patches.features.sort((el1, el2) => el1.properties.id - el2.properties.id);
       debug('>>applyPatches', patches.features);
       // Cloning patches to modify one of them
-      const patchWithOneFeature = JSON.parse(JSON.stringify(patches));
+      const patchToApply = {
+        type: patches.type,
+        crs: patches.crs,
+      };
       for (const feature of patches.features) {
-        patchWithOneFeature.features = [feature];
+        patchToApply.features = [feature];
         await patch.applyPatch(
           req.client,
           req.overviews,
           cache.path,
           idNewBranch,
-          patchWithOneFeature,
+          patchToApply,
         );
       }
       debug('end to applyPatches');
