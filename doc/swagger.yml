@@ -1,7 +1,13 @@
 openapi: "3.0.1"
 info: 
   title: "API MOSAIQUAGE"
-  description: "Documentation de l'API pour le controle et les retouches de mosaiquage."
+  description: |
+    Documentation de l'API pour le controle et les retouches de mosaiquage.
+
+    **Information sur la donnée géographique stockée en base**:\
+    Les données géographiques sont enregistrées en base dans leur système de coordonnées d’origine,
+    sans reprojection vers le système standard WGS 84 (EPSG:4326).\
+    L’API les restitue telles quelles, sans effectuer de reprojection.
 servers: 
   - url: "http://localhost:8081"
     description: "Serveur de dev"
@@ -495,7 +501,10 @@ paths:
       tags:
         - vector
       summary: "Ajout d'un vecteur annexe en base"
-      description: ""
+      description: | 
+        Ajout d'un geojson en base. Géometries acceptées: Point / MultiPoint / LineString / MultiLineString / Polygon / MultiPolygon.
+        
+        **Attention**: le geojson doit avoir un CRS présent si les données ne sont pas en 4326; de plus, les données doivent être dans la même projection que le chantier.
       parameters:
         - in: path
           name: idBranch
@@ -503,41 +512,49 @@ paths:
           required: true
           schema:
             type: integer
+        - in: query
+          name: name
+          description: le nom de la couche vecteur
+          required: true
+          schema:
+            type: string
       requestBody:
-        description: couche vecteur annexe à ajouter (json issu de itowns)
+        description: couche vecteur annexe à ajouter (GeoJSON).
         required: true
         content:
           application/json:
               schema:
                 type: object
                 properties:
-                  metadonnees:
-                    type: object
-                    properties:
-                      name:
-                        type: string
-                        example: 'vector_example'
-                      style:
-                        type: object
-                        example: {"fill": {"color": "#76cda7", "opacity": 0.7}, "icon": {}, "text": {}, "zoom": {}, "point": {}, "stroke": {"color": "#76cda7"}}
-                      crs:
-                        type: string
-                        example: 'EPSG:2154'
-                  data:
-                    type: object
-                    properties:
-                      type:
-                        type: string
-                        value: FeatureCollection
-                      crs:
-                        type: object
-                        example:
-                          $ref: '#/components/examples/nameCrs'
-
-                      features:
-                        type: object
-                        example:
-                          $ref: '#/components/examples/featurePolygon'
+                  type:
+                    type: string
+                    value: FeatureCollection
+                  features:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        type:
+                          type: string
+                          example: Feature
+                        properties:
+                          type: object
+                          additionalProperties: true
+                        geometry:
+                          type: object
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - Point
+                                - MultiPoint
+                                - LineString
+                                - MultiLineString
+                                - Polygon
+                                - MultiPolygon
+                            coordinates:
+                              type: array
+                              example: [230747.32, 6759652.52]
 
       responses:
         '200':
@@ -972,18 +989,6 @@ components:
       type: name
       properties:
         name: "urn:ogc:def:crs:EPSG::2154"
-
-    featurePolygon:
-      - type: Feature
-        properties:
-          is_auto: false
-          color: [242,168,55]
-          opiName: "19FD5606Ax00020_16371"
-          colorSec: nullable
-          opiNameSec: nullable
-        geometry:
-          type: Polygon
-          coordinates: [[[230747.32, 6759652.52],[230746.84, 6759651.79],[230747.77, 6759651.10],[230748.60, 6759652.22],[230747.32, 6759652.52]]]
 
     featureCollectionManuel:
       summary: Patch Polygone
