@@ -482,13 +482,14 @@ async function getProcesses(pgClient) {
   return results.rows;
 }
 
-async function createProcess(pgClient, description) {
+async function createProcess(pgClient, initProgress, description) {
   debug('~~createProcess');
 
-  const sql = format('INSERT INTO processes (start_date, description) VALUES (NOW(), %L) RETURNING id', description);
-  debug(sql);
+  const query = 'INSERT INTO processes (start_date, result, description) VALUES (NOW(), $1, $2) RETURNING id';
+  debug(query);
   const results = await pgClient.query(
-    sql,
+    query,
+    [initProgress, description],
   );
   if (results.rowCount !== 1) {
     throw new Error('failed to create process');
@@ -496,8 +497,8 @@ async function createProcess(pgClient, description) {
   return results.rows[0].id;
 }
 
-async function updateProcess(pgClient, idProcess, result) {
-  debug('~~updateProcess');
+async function updateProgress(pgClient, idProcess, result) {
+  debug('~~updateProgress');
 
   const query = 'UPDATE processes SET result=$1 WHERE id=$2';
   debug(query);
@@ -627,7 +628,7 @@ module.exports = {
   deleteLayer,
   getProcesses,
   createProcess,
-  updateProcess,
+  updateProgress,
   finishProcess,
   getFeatures,
   updateAlert,

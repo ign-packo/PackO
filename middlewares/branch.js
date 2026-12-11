@@ -8,10 +8,7 @@ const patch = require('./patch');
 const cog = require('../cog_path');
 const gdalProcessing = require('../gdal_processing');
 
-// Number of pixels used for the merge intersection buffer
-const NBPXMANUEL = 5;
-const NBPXAUTO = 30;
-const NOM_VECT_INTER_MERGE = 'intersection_merge';
+const NOM_MERGE_INTERSECT = 'intersection';
 
 async function getBranches(req, _res, next) {
   debug('>>GET branches');
@@ -181,13 +178,6 @@ async function initMergeBranch(pgClientRequest, nameNewBranch, idBase, cache, ov
   return [idNewBranch, patches];
 }
 
-function getBufferToIntersect(feature, resolution) {
-  if (feature.properties.is_auto) {
-    return NBPXAUTO * resolution;
-  }
-  return NBPXMANUEL * resolution;
-}
-
 async function merge(req, res, next) {
   debug('~~~merge branch~~~');
   if (req.error) {
@@ -196,21 +186,20 @@ async function merge(req, res, next) {
     return;
   }
   const params = matchedData(req);
-  const { idBranch, name } = params;
-  debug(idBranch, name);
+  const { idBranch: idBranches, name } = params;
+  debug(idBranches, name);
   // We retrieve and remove the first value from the array of branch IDs
-  const idBase = idBranch.shift();
+  const idBase = idBranches.shift();
   let idNewBranch;
-  let newMergePatches;
+  let mergedPatches;
 
   // Check that the branches are on the same cache
   const cache = await db.getCache(req.client, idBase);
-  const branchesCache = await db.getBranches(req.client, cache.id);
-  const idBranchesCache = branchesCache.map((branch) => branch.id);
-  const idsMiss = idBranch.find((id) => !idBranchesCache.includes(id));
-  if (idsMiss) {
+  const cacheBranches = await db.getBranches(req.client, cache.id);
+  const cacheBranchIds = cacheBranches.map((branch) => branch.id);
+  if (idBranches.find((id) => !cacheBranchIds.includes(id))) {
     req.error = {
-      msg: `Branch '${idsMiss}' is not part of the cache ${cache.id}`,
+      msg: 'Merging is not possible; not all branches are in the same cache.',
       code: 406,
       function: 'merge',
     };
@@ -222,9 +211,9 @@ async function merge(req, res, next) {
   // We start by creating a copy of the branch
   // with the correct name and a new ID
   try {
-    [idNewBranch, newMergePatches] = await initMergeBranch(req.client, name, idBase,
+    [idNewBranch, mergedPatches] = await initMergeBranch(req.client, name, idBase,
       cache, req.overviews);
-    debug('newMergePatches : ', newMergePatches);
+    debug('mergedPatches : ', mergedPatches);
   } catch (error) {
     debug(error);
     req.error = {
@@ -237,15 +226,16 @@ async function merge(req, res, next) {
     return;
   }
 
+  const nbBranches = idBranches.length;
   // As this may take a long time, we need to set up a process
-  const idProcess = await db.createProcess(req.client,
-    `base: ${idBase} + branch: ${idBranch} -> ${idNewBranch} (${name})`);
-  // It returns the thread ID, its name and the process ID
+  const idProcess = await db.createProcess(req.client, `0/${nbBranches} branch merged`,
+    `base: ${idBase} + branch: ${idBranches} -> ${idNewBranch} (${name})`);
+  // It returns name, id branch and id of long-term process
   req.result = { json: { name, idNewBranch, idProcess }, code: 200 };
   next();
   //  We apply the patches from the other branches to this new branch
-  debug(`Loop on ids Branches ${idBranch}`);
-  const intersectMerge = {
+  debug(`Loop on ids Branches ${idBranches}`);
+  const intersectGeoJson = {
     type: 'FeatureCollection',
     crs: {
       type: 'name',
@@ -255,15 +245,17 @@ async function merge(req, res, next) {
     },
     features: [],
   };
-  const nbBranch = idBranch.length;
+
+  let status = 'succeed';
   try {
-    for (const [i, idBr] of idBranch.entries()) {
+    for (const [i, idBrProcess] of idBranches.entries()) {
       // We make a commit for the first part of the merge and
       // open a transaction for each branch operation
       await db.endTransaction(req.client, !(req.error));
       await db.beginTransaction(req.client);
       // Processing a branch
-      const patches = await db.getActivePatches(req.client, idBr);
+      const patches = await db.getActivePatches(req.client, idBrProcess);
+      // Sorting feature in ascending order
       patches.features.sort((el1, el2) => el1.properties.id - el2.properties.id);
       debug('>>applyPatches', patches.features);
       // Cloning patches to modify one of them
@@ -273,24 +265,28 @@ async function merge(req, res, next) {
       };
       for (const feature of patches.features) {
         // Check whether the entry intersects with another entry in the merge branch
-        for (const featureBase of newMergePatches.features) {
-          const buffer1 = getBufferToIntersect(feature, req.overviews.resolution);
-          const buffer2 = getBufferToIntersect(featureBase, req.overviews.resolution);
-          const intersection = gdalProcessing.geometriesIntersection(feature.geometry, buffer1,
-            featureBase.geometry, buffer2, req.overviews.crs.code);
+        for (const featureMerged of mergedPatches.features) {
+          const intersection = gdalProcessing.geometriesIntersection(
+            feature.geometry,
+            feature.properties.is_auto,
+            featureMerged.geometry,
+            featureMerged.properties.is_auto,
+            req.overviews.crs.code,
+            req.overviews.resolution,
+          );
           if (intersection && !intersection.isEmpty()) {
             const centroid = intersection.centroid();
             debug(`Ids Patch intersect: ${feature.properties.id}, `
-              + `${featureBase.properties.id}.\n`
+              + `${featureMerged.properties.id}.\n`
               + `Centroid of intersection: ${centroid.x}, ${centroid.y}.`);
-            intersectMerge.features.push({
+            intersectGeoJson.features.push({
               type: 'Feature',
               geometry: centroid.toObject(),
               properties: {
                 idPatch: feature.properties.id,
                 idBranch: feature.properties.id_branch,
-                idPatchBase: featureBase.properties.id,
-                idBranchBase: featureBase.properties.id_branch,
+                idPatchBase: featureMerged.properties.id,
+                idBranchBase: featureMerged.properties.id_branch,
               },
             });
           }
@@ -307,24 +303,23 @@ async function merge(req, res, next) {
       }
       debug('end to applyPatches');
       // Add patches applied to the patches in the branch
-      newMergePatches.features = newMergePatches.features.concat(patches.features);
-      await db.updateProcess(req.client, idProcess, `${((i + 1) / nbBranch) * 100}%`);
+      mergedPatches.features = mergedPatches.features.concat(patches.features);
+      await db.updateProgress(req.client, idProcess, `${((i + 1))}/${nbBranches} branch merged`);
     }
-    await db.finishProcess(req.client, 'succeed', idProcess, 'done');
   } catch (error) {
     debug(error);
-    await db.finishProcess(req.client, 'failed', idProcess, 'done');
+    status = 'failed';
   }
-  if (intersectMerge.features.length !== 0) {
-    const dir = `${cache.path}/alertes_merge`;
-    try {
-      fs.mkdirSync(dir);
-    } catch (error) {
-      if (error.code !== 'EEXIST') debug(error);
-    }
-    fs.writeFileSync(`${dir}/${NOM_VECT_INTER_MERGE}_${idNewBranch}.geojson`,
-      JSON.stringify(intersectMerge));
+  await db.finishProcess(req.client, status, idProcess, 'done');
+
+  const dir = `${cache.path}/alertes_merge`;
+  try {
+    fs.mkdirSync(dir);
+  } catch (error) {
+    if (error.code !== 'EEXIST') debug(error);
   }
+  fs.writeFileSync(`${dir}/${NOM_MERGE_INTERSECT}_${idNewBranch}.geojson`,
+    JSON.stringify(intersectGeoJson));
   pgClient.close(req, res, () => {});
 }
 

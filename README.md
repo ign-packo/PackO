@@ -448,18 +448,18 @@ Il ne faut jamais travailler à plusieurs en même temps sur la même branche. P
 
 Pour travailler à plusieurs sur un chantier : chaque personne doit créer une branche et travailler uniquement dans cette branche.
 
-Lorsque le travail est terminé, on peut rassembler les branches pour obtenir le résultat complet. Le principe, se base sur la notion de **merge** de **git** : on choisit toutes les branches (**B1** / **B2** / **B3**) que l'on veut rassembler sous une seule branche que l'on nomme.
+Lorsque le travail est terminé, on peut rassembler les branches pour obtenir le résultat complet. Le principe, se base sur la notion de **merge** de **git** : on choisit toutes les branches (**B1** / **B2** / ... / **Bn**) que l'on veut rassembler sous une seule branche en lui donnant un nouveau nom.
 
 En pratique, PackO va effectuer les opérations suivantes :
 
 - Création de la nouvelle branche avec le nom choisi.
 - Copie des patches de **B1** dans cette nouvelle branche : c'est rapide, puisque l'historique et les résultats d'application de patch sont simplement copiés.
-- Une fois que cette copie est prête, l'utilisateur reçoit une réponse avec l'Id de la nouvelle branche et l'id du processu long suivant pour suivre l'avancement du **merge** des autres branches.
-- PackO va ensuite appliquer tous les patches dans l'ordre des branches données **B2** puis **B3** sur cette nouvelle branche. Cela va prendre du temps, puisqu'il faut rejouer chaque patch un par un dans l'ordre. Avec vérification s'il y a intersection avec d'autre patches déjà présent. Et, incrémentation du processu long pour suivre l'avancement (itération de la branche / le nombre de branches).
-- Lorsque les traitements sont terminés, le processus est mis à jour avec la date de fin et son statut est passé à **succeed**.
-- Dans le cache, on retrouve un vecteur annexe "alertes_merge/intersection_merge_<idBranch>" donnant la position des patches inter-branches qui s'intersectent, permettant de localiser les conflits éventuels.
+- Une fois que cette copie est prête, l'API envoie une réponse avec le nom et l'id de la nouvelle branche et l'id du processus long pour pouvoir suivre l'avancement du **merge** des autres branches.
+- PackO va ensuite appliquer tous les patches dans l'ordre des branches données **B2** puis **B3** etc jusqu'à **Bn** sur cette nouvelle branche. Cela va prendre du temps, puisqu'il faut rejouer chaque patch un par un dans l'ordre. Avec une vérification s’il y a des conflits avec les autres patches déjà présents et mettre à jour la progression du processus long afin d’indiquer l’avancement.
+- Lorsque les traitements de fusions sont terminés, la table processus est mis à jour avec la date de fin et son statut est passé à **succeed**.
+- Dans le cache, on retrouve un vecteur annexe "alertes_merge/intersection_<idBranch>" donnant le centroide de chaque intersection trouvées, permettant de localiser les conflits éventuels. Si aucune intersection n'est trouvée, ce vecteur sera vide.
 
-Il n'y a pas d'interface pour faire le **merge** depuis iTowns, il faut utiliser la doc : 
+Il n'y a actuellement pas d'interface pour faire le **merge** depuis iTowns, il faut utiliser la doc devellopeur (swagger) : 
 ````
 http://[serveur]:[port]/doc/#//branches/merge?idBranch=B1&idBranch=B2&idBranch=B3&name=maNouvelleBranche
 ````

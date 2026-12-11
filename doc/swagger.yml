@@ -230,12 +230,12 @@ paths:
     post:
       tags:
         - branch
-      summary: "Merge des patches des branches sur une nouvelle branche."
+      summary: "Fusion des patches des branches sur une nouvelle branche."
       description: ""
       parameters:
         - in: query
           name: idBranch
-          description: Les identifiants des branches à merge
+          description: Les identifiants des branches dans l'ordre à les fusionner
           required: true
           schema:
             type: array
