@@ -75,16 +75,6 @@ async function getCache(pgClient, idBranch) {
   throw new Error('idBranch non valide');
 }
 
-async function getCachePath(pgClient, idBranch) {
-  debug(`    ~~getCachePath (idBranch: ${idBranch})`);
-  const results = await pgClient.query(
-    'SELECT c.path FROM branches b, caches c WHERE b.id_cache = c.id AND b.id = $1',
-    [idBranch],
-  );
-  if (results.rowCount === 1) return results.rows[0].path;
-  throw new Error('idBranch non valide');
-}
-
 async function getBranches(pgClient, idCache) {
   debug(`    ~~getBranches (idCache: ${idCache})`);
   let results;
@@ -606,7 +596,6 @@ module.exports = {
   insertCache,
   deleteCache,
   insertListOpi,
-  getCachePath,
   getBranches,
   // getIdCacheFromPath,
   insertBranch,

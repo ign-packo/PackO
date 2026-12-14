@@ -189,8 +189,7 @@ async function merge(req, res, next) {
   let idNewBranch;
   let mergedPatches;
   // Check that the branches are on the same cache
-  const cache = await db.getCache(req.client, idBranch);
-  const cacheBranches = await db.getBranches(req.client, cache.id);
+  const cacheBranches = await db.getBranches(req.client, req.cache_packo.id);
   const cacheBranchIds = cacheBranches.map((branch) => branch.id);
   if (idBranches.find((id) => !cacheBranchIds.includes(id))) {
     req.error = {
@@ -206,7 +205,7 @@ async function merge(req, res, next) {
   // with the correct name and a new ID
   try {
     [idNewBranch, mergedPatches] = await initMergeBranch(req.client, name, idBranch,
-      cache, req.overviews);
+      req.cache_packo, req.overviews);
     debug('mergedPatches : ', mergedPatches);
   } catch (error) {
     debug(error);
@@ -235,7 +234,7 @@ async function merge(req, res, next) {
     crs: {
       type: 'name',
       properties: {
-        name: `urn:ogc:def:crs:${cache.crs.replace(':', '::')}`,
+        name: `urn:ogc:def:crs:${req.cache_packo.crs.replace(':', '::')}`,
       },
     },
     features: [],
@@ -289,7 +288,7 @@ async function merge(req, res, next) {
         await patch.applyPatch(
           req.client,
           req.overviews,
-          cache.path,
+          req.cache_packo.path,
           idNewBranch,
           patchToApply,
         );
@@ -308,7 +307,7 @@ async function merge(req, res, next) {
   await db.beginTransaction(req.client);
   await db.finishProcess(req.client, status, idProcess, 'done');
 
-  const dir = `${cache.path}/alertes_merge`;
+  const dir = `${req.cache_packo.path}/alertes_merge`;
   try {
     fs.mkdirSync(dir);
   } catch (error) {
@@ -330,7 +329,9 @@ async function getCachePath(req, _res, next) {
   const params = matchedData(req);
   const { idBranch } = params;
   try {
-    req.dir_cache = await db.getCachePath(req.client, idBranch);
+    const cache = await db.getCache(req.client, idBranch);
+    req.dir_cache = cache.path;
+    req.cache_packo = cache;
   } catch (error) {
     debug(error);
     req.error = error;
