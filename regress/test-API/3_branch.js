@@ -240,16 +240,17 @@ describe('route/branch.js', () => {
     describe('merge non valid branches', () => {
       it('should failed', (done) => {
         chai.request(app)
-          .post('/branches/merge')
+          .post(`/${9998}/merge`)
           .query({
             name: 'merge',
-            idBranch: [99998, 99999],
+            idBrToMerge: [99999],
           })
           .end((err, res) => {
             should.not.exist(err);
             res.should.have.status(400);
             const resJson = JSON.parse(res.text);
-            resJson.should.be.an('array').to.have.lengthOf(1);
+            console.log(resJson);
+            resJson.should.be.an('array').to.have.lengthOf(2);
             resJson[0].should.have.property('status').equal("Le paramètre 'idBranch' n'est pas valide.");
             done();
           });
@@ -258,17 +259,17 @@ describe('route/branch.js', () => {
     describe('merge a branch on itself', () => {
       it('should failed', (done) => {
         chai.request(app)
-          .post('/branches/merge')
+          .post(`/${idBranch[branchName]}/merge`)
           .query({
             name: 'merge',
-            idBranch: [idBranch[branchName], idBranch[branchName]],
+            idBrToMerge: [idBranch[branchName]],
           })
           .end((err, res) => {
             should.not.exist(err);
             res.should.have.status(400);
             const resJson = JSON.parse(res.text);
             resJson.should.be.an('array').to.have.lengthOf(1);
-            resJson[0].should.have.property('status').equal("Le paramètre 'idBranch (doublons)' n'est pas valide.");
+            resJson[0].should.have.property('status').equal('idBrToMerge ne doit pas contenir idBranch.');
             done();
           });
       });
@@ -282,10 +283,10 @@ describe('route/branch.js', () => {
       describe('with no patch', () => {
         it('should succeed', (done) => {
           chai.request(app)
-            .post('/branches/merge')
+            .post(`/${idBranch[branchName]}/merge`)
             .query({
               name: 'merge',
-              idBranch: [idBranch[branchName], idBranch.orig],
+              idBrToMerge: [idBranch.orig],
             })
             .end((err, res) => {
               should.not.exist(err);
@@ -375,10 +376,10 @@ describe('route/branch.js', () => {
           it('should succeed', (done) => {
             const mergeName = 'merge2';
             chai.request(app)
-              .post('/branches/merge')
+              .post(`/${idBranch.orig}/merge`)
               .query({
                 name: mergeName,
-                idBranch: [idBranch.orig, idBranch[branchName], idBranch[branchName2]],
+                idBrToMerge: [idBranch[branchName], idBranch[branchName2]],
               })
               .end((err, res) => {
                 should.not.exist(err);
@@ -396,10 +397,10 @@ describe('route/branch.js', () => {
           it('should succeed', (done) => {
             const mergeName = 'merge3';
             chai.request(app)
-              .post('/branches/merge')
+              .post(`/${idBranch[branchName]}/merge`)
               .query({
                 name: 'merge3',
-                idBranch: [idBranch[branchName], idBranch.orig],
+                idBrToMerge: [idBranch[branchName], idBranch.orig],
               })
               .end((err, res) => {
                 should.not.exist(err);

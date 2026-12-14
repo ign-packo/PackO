@@ -184,15 +184,12 @@ async function merge(req, res, next) {
     return;
   }
   const params = matchedData(req);
-  const { idBranch: idBranches, name } = params;
-  debug(idBranches, name);
-  // We retrieve and remove the first value from the array of branch IDs
-  const idBase = idBranches.shift();
+  const { idBranch, idBrToMerge: idBranches, name } = params;
+  debug(idBranch, idBranches, name);
   let idNewBranch;
   let mergedPatches;
-
   // Check that the branches are on the same cache
-  const cache = await db.getCache(req.client, idBase);
+  const cache = await db.getCache(req.client, idBranch);
   const cacheBranches = await db.getBranches(req.client, cache.id);
   const cacheBranchIds = cacheBranches.map((branch) => branch.id);
   if (idBranches.find((id) => !cacheBranchIds.includes(id))) {
@@ -208,13 +205,13 @@ async function merge(req, res, next) {
   // We start by creating a copy of the branch
   // with the correct name and a new ID
   try {
-    [idNewBranch, mergedPatches] = await initMergeBranch(req.client, name, idBase,
+    [idNewBranch, mergedPatches] = await initMergeBranch(req.client, name, idBranch,
       cache, req.overviews);
     debug('mergedPatches : ', mergedPatches);
   } catch (error) {
     debug(error);
     req.error = {
-      msg: `Branch '${idBase}' merge failed with error: ${error.message}`,
+      msg: `Branch '${idBranch}' merge failed with error: ${error.message}`,
       code: 406,
       function: 'merge',
     };
@@ -225,7 +222,7 @@ async function merge(req, res, next) {
   const nbBranches = idBranches.length;
   // As this may take a long time, we need to set up a process
   const idProcess = await db.createProcess(req.client, `0/${nbBranches} branch merged`,
-    `base: ${idBase} + branch: ${idBranches} -> ${idNewBranch} (${name})`);
+    `base: ${idBranch} + branch: ${idBranches} -> ${idNewBranch} (${name})`);
   // It returns name, id branch and id of long-term process
   req.result = { json: { name, idNewBranch, idProcess }, code: 200 };
   // Terminates the current process but does not close the pgClient
@@ -331,10 +328,7 @@ async function getCachePath(req, _res, next) {
     return;
   }
   const params = matchedData(req);
-  let { idBranch } = params;
-  if (Array.isArray(idBranch)) {
-    [idBranch] = idBranch;
-  }
+  const { idBranch } = params;
   try {
     req.dir_cache = await db.getCachePath(req.client, idBranch);
   } catch (error) {

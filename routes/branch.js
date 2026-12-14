@@ -1,5 +1,5 @@
 const router = require('express').Router();
-const { query } = require('express-validator');
+const { query, param } = require('express-validator');
 
 const validateParams = require('../paramValidation/validateParams');
 const createErrMsg = require('../paramValidation/createErrMsg');
@@ -53,21 +53,38 @@ router.delete('/branch',
   pgClient.close,
   returnMsg);
 
-router.post('/branches/merge',
+router.post('/:idBranch/merge',
   pgClient.open,
   branch.getBranches.bind({ column: 'id' }),
   [
-    query('name')
-      .exists().withMessage(createErrMsg.missingParameter('name')),
-    query('idBranch')
+    param('idBranch')
       .exists().withMessage(createErrMsg.missingParameter('idBranch'))
+      .bail()
+      .toInt()
+      .withMessage(createErrMsg.InvalidEntity('idBranch', 'integer'))
+      .bail()
+      .custom((value, { req }) => req.result.getBranches.includes(value))
+      .withMessage(createErrMsg.invalidParameter('idBranch'))
+      .bail(),
+    query('name')
+      .exists().withMessage(createErrMsg.missingParameter('name'))
+      .bail(),
+    query('idBrToMerge')
+      .exists().withMessage(createErrMsg.missingParameter('idBrToMerge'))
+      .bail()
       .customSanitizer((value) => (Array.isArray(value) ? value : [value]).map(Number))
       .custom((value) => value.every((id) => Number.isInteger(id)))
-      .withMessage(createErrMsg.invalidParameter('idBranch'))
+      .withMessage(createErrMsg.InvalidEntity('idBrToMerge', 'integer'))
+      .bail()
       .custom((value) => new Set(value).size === value.length)
-      .withMessage(createErrMsg.invalidParameter('idBranch (doublons)'))
+      .withMessage(createErrMsg.invalidParameter('idBrToMerge (doublons)'))
+      .bail()
+      .custom((value, { req }) => Number(value) !== Number(req.params.idBranch))
+      .withMessage('idBrToMerge ne doit pas contenir idBranch.')
+      .bail()
       .custom((value, { req }) => value.every((id) => req.result.getBranches.includes(id)))
-      .withMessage(createErrMsg.invalidParameter('idBranch')),
+      .withMessage(createErrMsg.invalidParameter('idBrToMerge'))
+      .bail(),
   ],
   validateParams,
   branch.getCachePath,

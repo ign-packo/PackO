@@ -226,15 +226,21 @@ paths:
         '200':
           description: OK
   
-  '/branches/merge':
+  '/{idBranch}/merge':
     post:
       tags:
         - branch
       summary: "Fusion des patches des branches sur une nouvelle branche."
       description: ""
       parameters:
-        - in: query
+        - in: path
           name: idBranch
+          description: Identifiant de la branche de base pour effectuer la fussion
+          required: true
+          schema:
+            type: integer
+        - in: query
+          name: idBrToMerge
           description: Les identifiants des branches dans l'ordre à les fusionner
           required: true
           schema:
