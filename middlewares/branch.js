@@ -3,7 +3,6 @@ const fs = require('fs');
 const path = require('path');
 const { matchedData } = require('express-validator');
 const db = require('../db/db');
-const pgClient = require('./pgClient');
 const patch = require('./patch');
 const cog = require('../cog_path');
 const gdalProcessing = require('../gdal_processing');
@@ -181,7 +180,6 @@ async function initMergeBranch(pgClientRequest, nameNewBranch, idBase, cache, ov
 async function merge(req, res, next) {
   debug('~~~merge branch~~~');
   if (req.error) {
-    await pgClient.close(req, res, () => {});
     next();
     return;
   }
@@ -203,7 +201,6 @@ async function merge(req, res, next) {
       code: 406,
       function: 'merge',
     };
-    await pgClient.close(req, res, () => {});
     next();
     return;
   }
@@ -221,7 +218,6 @@ async function merge(req, res, next) {
       code: 406,
       function: 'merge',
     };
-    await pgClient.close(req, res, () => {});
     next();
     return;
   }
@@ -232,6 +228,8 @@ async function merge(req, res, next) {
     `base: ${idBase} + branch: ${idBranches} -> ${idNewBranch} (${name})`);
   // It returns name, id branch and id of long-term process
   req.result = { json: { name, idNewBranch, idProcess }, code: 200 };
+  // Terminates the current process but does not close the pgClient
+  req.noReleaseClient = true;
   next();
   //  We apply the patches from the other branches to this new branch
   debug(`Loop on ids Branches ${idBranches}`);
@@ -249,9 +247,7 @@ async function merge(req, res, next) {
   let status = 'succeed';
   try {
     for (const [i, idBrProcess] of idBranches.entries()) {
-      // We make a commit for the first part of the merge and
-      // open a transaction for each branch operation
-      await db.endTransaction(req.client, !(req.error));
+      // Open a transaction for each branch operation
       await db.beginTransaction(req.client);
       // Processing a branch
       const patches = await db.getActivePatches(req.client, idBrProcess);
@@ -305,11 +301,14 @@ async function merge(req, res, next) {
       // Add patches applied to the patches in the branch
       mergedPatches.features = mergedPatches.features.concat(patches.features);
       await db.updateProgress(req.client, idProcess, `${((i + 1))}/${nbBranches} branch merged`);
+      await db.endTransaction(req.client, !(req.error));
     }
   } catch (error) {
     debug(error);
     status = 'failed';
   }
+  // final step to update the process
+  await db.beginTransaction(req.client);
   await db.finishProcess(req.client, status, idProcess, 'done');
 
   const dir = `${cache.path}/alertes_merge`;
@@ -320,7 +319,9 @@ async function merge(req, res, next) {
   }
   fs.writeFileSync(`${dir}/${NOM_MERGE_INTERSECT}_${idNewBranch}.geojson`,
     JSON.stringify(intersectGeoJson));
-  pgClient.close(req, res, () => {});
+  // Close final process
+  await db.endTransaction(req.client, !(req.error));
+  req.client.release();
 }
 
 async function getCachePath(req, _res, next) {

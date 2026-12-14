@@ -46,7 +46,9 @@ async function close(req, _res, next) {
       function: 'pgClient close commit',
     };
   }
-  req.client.release();
+  if (!req.noReleaseClient) {
+    req.client.release();
+  }
   next();
 }
 

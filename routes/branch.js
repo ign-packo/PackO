@@ -73,6 +73,7 @@ router.post('/branches/merge',
   branch.getCachePath,
   cache.getOverviews,
   branch.merge,
+  pgClient.close,
   returnMsg);
 
 module.exports = router;
