@@ -247,8 +247,6 @@ async function merge(req, res, next) {
       await db.beginTransaction(req.client);
       // Processing a branch
       const patches = await db.getActivePatches(req.client, idBrProcess);
-      // Sorting feature in ascending order
-      patches.features.sort((el1, el2) => el1.properties.id - el2.properties.id);
       debug('>>applyPatches', patches.features);
       // Cloning patches to modify one of them
       const patchToApply = {

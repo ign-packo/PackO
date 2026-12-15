@@ -126,7 +126,7 @@ async function getActivePatches(pgClient, idBranch, nbPatches) {
     + 'FROM branches b '
     + 'JOIN caches c ON b.id_cache = c.id '
     + "WHERE b.id = $1), ':', '::'))), "
-    + "'features', json_agg(ST_AsGeoJSON(s.*)::json ORDER BY s.num DESC) "
+    + "'features', json_agg(ST_AsGeoJSON(s.*)::json ORDER BY s.num ASC) "
     + 'FILTER (WHERE s.id IS NOT NULL)) '
     + 'FROM ( '
     + ' SELECT '
