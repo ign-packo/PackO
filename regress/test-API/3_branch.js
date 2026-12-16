@@ -333,7 +333,7 @@ describe('route/branch.js', () => {
             chai.request(app)
               .post('/branch')
               .query({
-                nameBranch: branchName2,
+                name: branchName2,
                 idCache,
               })
               .end((err, res) => {
@@ -342,7 +342,7 @@ describe('route/branch.js', () => {
                 const resJson = JSON.parse(res.text);
                 resJson.should.have.property('id');
                 setIdBranch(branchName2, resJson.id);
-                resJson.should.have.property('nameBranch').equal(branchName2);
+                resJson.should.have.property('name').equal(branchName2);
                 done();
               });
           });
@@ -400,7 +400,7 @@ describe('route/branch.js', () => {
               .post(`/${idBranch[branchName]}/merge`)
               .query({
                 nameBranch: 'merge3',
-                idBrToMerge: [idBranch[branchName], idBranch.orig],
+                idBrToMerge: [idBranch.orig],
               })
               .end((err, res) => {
                 should.not.exist(err);

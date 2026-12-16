@@ -94,91 +94,8 @@ async function deleteBranch(req, _res, next) {
   next();
 }
 
-async function initMergeBranch(pgClientRequest, nameNewBranch, idBase, cache, overviews) {
-  // establishment of the new branch
-  const idNewBranch = await db.insertBranch(pgClientRequest, nameNewBranch, cache.id);
-  debug('new branch : ', idNewBranch);
-  // incorporation of the database corrections into this new branch
-  const patches = await db.getActivePatches(pgClientRequest, idBase);
-  let selectedSlabs = new Set();
-  patches.features.forEach(async (feature) => {
-    // the tiles are added to the list of affected tiles
-    feature.properties.slabs.forEach((slab) => {
-      selectedSlabs.add(JSON.stringify(slab));
-    });
-  });
-  selectedSlabs = Array.from(selectedSlabs).map((slab) => JSON.parse(slab));
-  debug('slabs to copy : ', selectedSlabs, idBase, idNewBranch);
-  // We copy the image files to the cache for this new branch
-  selectedSlabs.forEach((slab) => {
-    const cogPath = cog.getSlabPath(
-      slab[0],
-      slab[1],
-      slab[2],
-      overviews.pathDepth,
-    );
-    const graphDir = path.join(cache.path, 'graph', cogPath.dirPath);
-    const orthoDir = path.join(cache.path, 'ortho', cogPath.dirPath);
-    const opiDir = path.join(cache.path, 'opi', cogPath.dirPath);
-    debug(orthoDir);
-    const arrayLinkOrtho = fs.readdirSync(orthoDir).filter(
-      (filename) => (filename.startsWith(`${idBase}_${cogPath.filename}`)),
-    );
-    const regex = new RegExp(`^${idBase}_`);
-    debug(regex);
-    arrayLinkOrtho.forEach((file) => {
-      const newName = file.replace(regex, `${idNewBranch}_`);
-      debug('copy ', file, newName);
-      // fs.copyFileSync(path.join(orthoDir, file), path.join(orthoDir, newName));
-      const data = fs.readFileSync(path.join(orthoDir, file));
-      fs.writeFileSync(path.join(orthoDir, newName), data);
-    });
-    debug(graphDir);
-    const arrayLinkGraph = fs.readdirSync(graphDir).filter(
-      (filename) => (filename.startsWith(`${idBase}_${cogPath.filename}`)),
-    );
-    arrayLinkGraph.forEach((file) => {
-      const newName = file.replace(regex, `${idNewBranch}_`);
-      debug('copy ', file, newName);
-      // fs.copyFileSync(path.join(graphDir, file), path.join(graphDir, newName));
-      const data = fs.readFileSync(path.join(graphDir, file));
-      fs.writeFileSync(path.join(graphDir, newName), data);
-    });
-    debug(opiDir);
-    const arrayLinkOpi = fs.readdirSync(opiDir).filter(
-      (filename) => (filename.startsWith(`${idBase}_${cogPath.filename}`)),
-    );
-    arrayLinkOpi.forEach((file) => {
-      const newName = file.replace(regex, `${idNewBranch}_`);
-      debug('copy ', file, newName);
-      // fs.copyFileSync(path.join(opiDir, file), path.join(opiDir, newName));
-      const data = fs.readFileSync(path.join(opiDir, file));
-      fs.writeFileSync(path.join(opiDir, newName), data);
-    });
-  });
-  // We add the patches to the database on this new branch
-  for (const feature of patches.features) {
-    debug(feature.properties);
-    const patchInserted = await db.insertPatch(pgClientRequest,
-      idNewBranch,
-      feature.geometry,
-      {
-        ref: feature.properties.id_opi,
-        sec: feature.properties.id_opisec,
-      },
-      feature.properties.is_auto);
-    const idNewPatch = patchInserted.id_patch;
-
-    const slabs = feature.properties.slabs.map((s) => ({ x: s[0], y: s[1], z: s[2] }));
-
-    // Add the slabs corresponding to the patch to the relevant table
-    await db.insertSlabs(pgClientRequest, idNewPatch, slabs);
-  }
-  return [idNewBranch, patches];
-}
-
-async function merge(req, res, next) {
-  debug('~~~merge branch~~~');
+async function createMergeBranch(req, res, next) {
+  debug('~~~createMergeBranch~~~');
   if (req.error) {
     next();
     return;
@@ -187,7 +104,6 @@ async function merge(req, res, next) {
   const { idBranch, idBrToMerge: idBranches, nameBranch } = params;
   debug(idBranch, idBranches, nameBranch);
   let idNewBranch;
-  let mergedPatches;
   // Check that the branches are on the same cache
   const cacheBranches = await db.getBranches(req.client, req.cache_packo.id);
   const cacheBranchIds = cacheBranches.map((branch) => branch.id);
@@ -204,9 +120,86 @@ async function merge(req, res, next) {
   // We start by creating a copy of the branch
   // with the correct name and a new ID
   try {
-    [idNewBranch, mergedPatches] = await initMergeBranch(req.client, nameBranch, idBranch,
-      req.cache_packo, req.overviews);
-    debug('mergedPatches : ', mergedPatches);
+    // establishment of the new branch
+    idNewBranch = await db.insertBranch(req.client, nameBranch, req.cache_packo.id);
+    debug('new branch : ', idNewBranch);
+    // incorporation of the database corrections into this new branch
+    const patches = await db.getActivePatches(req.client, idBranch);
+    let selectedSlabs = new Set();
+    patches.features.forEach(async (feature) => {
+      // the tiles are added to the list of affected tiles
+      feature.properties.slabs.forEach((slab) => {
+        selectedSlabs.add(JSON.stringify(slab));
+      });
+    });
+    selectedSlabs = Array.from(selectedSlabs).map((slab) => JSON.parse(slab));
+    debug('slabs to copy : ', selectedSlabs, idBranch, idNewBranch);
+    // We copy the image files to the cache for this new branch
+    selectedSlabs.forEach((slab) => {
+      const cogPath = cog.getSlabPath(
+        slab[0],
+        slab[1],
+        slab[2],
+        req.overviews.pathDepth,
+      );
+      const graphDir = path.join(req.cache_packo.path, 'graph', cogPath.dirPath);
+      const orthoDir = path.join(req.cache_packo.path, 'ortho', cogPath.dirPath);
+      const opiDir = path.join(req.cache_packo.path, 'opi', cogPath.dirPath);
+      debug(orthoDir);
+      const arrayLinkOrtho = fs.readdirSync(orthoDir).filter(
+        (filename) => (filename.startsWith(`${idBranch}_${cogPath.filename}`)),
+      );
+      const regex = new RegExp(`^${idBranch}_`);
+      debug(regex);
+      arrayLinkOrtho.forEach((file) => {
+        const newName = file.replace(regex, `${idNewBranch}_`);
+        debug('copy ', file, newName);
+        // fs.copyFileSync(path.join(orthoDir, file), path.join(orthoDir, newName));
+        const data = fs.readFileSync(path.join(orthoDir, file));
+        fs.writeFileSync(path.join(orthoDir, newName), data);
+      });
+      debug(graphDir);
+      const arrayLinkGraph = fs.readdirSync(graphDir).filter(
+        (filename) => (filename.startsWith(`${idBranch}_${cogPath.filename}`)),
+      );
+      arrayLinkGraph.forEach((file) => {
+        const newName = file.replace(regex, `${idNewBranch}_`);
+        debug('copy ', file, newName);
+        // fs.copyFileSync(path.join(graphDir, file), path.join(graphDir, newName));
+        const data = fs.readFileSync(path.join(graphDir, file));
+        fs.writeFileSync(path.join(graphDir, newName), data);
+      });
+      debug(opiDir);
+      const arrayLinkOpi = fs.readdirSync(opiDir).filter(
+        (filename) => (filename.startsWith(`${idBranch}_${cogPath.filename}`)),
+      );
+      arrayLinkOpi.forEach((file) => {
+        const newName = file.replace(regex, `${idNewBranch}_`);
+        debug('copy ', file, newName);
+        // fs.copyFileSync(path.join(opiDir, file), path.join(opiDir, newName));
+        const data = fs.readFileSync(path.join(opiDir, file));
+        fs.writeFileSync(path.join(opiDir, newName), data);
+      });
+    });
+    // We add the patches to the database on this new branch
+    for (const feature of patches.features) {
+      debug(feature.properties);
+      const patchInserted = await db.insertPatch(req.client,
+        idNewBranch,
+        feature.geometry,
+        {
+          ref: feature.properties.id_opi,
+          sec: feature.properties.id_opisec,
+        },
+        feature.properties.is_auto);
+      const idNewPatch = patchInserted.id_patch;
+
+      const slabs = feature.properties.slabs.map((s) => ({ x: s[0], y: s[1], z: s[2] }));
+
+      // Add the slabs corresponding to the patch to the relevant table
+      await db.insertSlabs(req.client, idNewPatch, slabs);
+    }
+    req.mergedPatches = patches;
   } catch (error) {
     debug(error);
     req.error = {
@@ -218,19 +211,24 @@ async function merge(req, res, next) {
     return;
   }
 
-  const nbBranches = idBranches.length;
   // As this may take a long time, we need to set up a process
-  const idProcess = await db.createProcess(req.client, `0/${nbBranches} branch merged`,
+  const idProcess = await db.createProcess(req.client, `0/${idBranches.length} branch merged`,
     `base: ${idBranch} + branch: ${idBranches} -> ${idNewBranch} (${nameBranch})`);
   // It returns name, id branch and id of long-term process
   req.result = { json: { nameBranch, idNewBranch, idProcess }, code: 200 };
   // Will terminates the current process but does not close the pgClient
   next();
-  /*
-  Continuation of the branch merge process,
-  carried out asynchronously via the POST/:idBranch/merge endpoint.
-  The process can be tracked using the process ID 'idProcess'.
-  */
+}
+
+async function mergeBranches(req, res, next) {
+  debug('~~~mergeBranches~~~');
+  if (req.error) {
+    next();
+    return;
+  }
+  const params = matchedData(req);
+  const { idBrToMerge: idBranches, nameBranch } = params;
+
   //  We apply the patches from the other branches to this new branch
   debug(`Loop on ids Branches ${idBranches}`);
   const intersectGeoJson = {
@@ -247,8 +245,6 @@ async function merge(req, res, next) {
   let status = 'succeed';
   try {
     for (const [i, idBrProcessed] of idBranches.entries()) {
-      // Open a transaction for each branch operation
-      await db.beginTransaction(req.client);
       // Processing a branch
       const patches = await db.getActivePatches(req.client, idBrProcessed);
       debug('>>applyPatches', patches.features);
@@ -259,7 +255,7 @@ async function merge(req, res, next) {
       };
       for (const feature of patches.features) {
         // Check whether the entry intersects with another entry in the merge branch
-        for (const featureMerged of mergedPatches.features) {
+        for (const featureMerged of req.mergedPatches.features) {
           const intersection = gdalProcessing.geometriesIntersection(
             feature.geometry,
             feature.properties.is_auto,
@@ -291,23 +287,28 @@ async function merge(req, res, next) {
           req.client,
           req.overviews,
           req.cache_packo.path,
-          idNewBranch,
+          req.result.json.idNewBranch,
           patchToApply,
         );
       }
       debug('end to applyPatches');
       // Add patches applied to the patches in the branch
-      mergedPatches.features = mergedPatches.features.concat(patches.features);
-      await db.updateProgress(req.client, idProcess, `${(i + 1)}/${nbBranches} branch merged`);
+      req.mergedPatches.features = req.mergedPatches.features.concat(patches.features);
+      await db.updateProgress(req.client, req.result.json.idProcess,
+        `${(i + 1)}/${idBranches.length} branch merged`);
+
+      // Open a transaction for each branch operation
+      // middleware pgClient.open, begin the transaction before this middleware
+      // middleware pgClient.close, end the transaction after this middleware
       await db.endTransaction(req.client, !(req.error));
+      await db.beginTransaction(req.client);
     }
   } catch (error) {
     debug(error);
     status = 'failed';
   }
   // final step to update the process
-  await db.beginTransaction(req.client);
-  await db.finishProcess(req.client, status, idProcess, 'done');
+  await db.finishProcess(req.client, status, req.result.json.idProcess, 'done');
 
   const dir = `${req.cache_packo.path}/alertes_merge`;
   try {
@@ -317,9 +318,7 @@ async function merge(req, res, next) {
   }
   fs.writeFileSync(`${dir}/${START_INTERSECT_FILENAME}${nameBranch}.geojson`,
     JSON.stringify(intersectGeoJson));
-  // Close final process and release client
-  await db.endTransaction(req.client, !(req.error));
-  req.client.release();
+  next();
 }
 
 async function getCachePath(req, _res, next) {
@@ -346,6 +345,7 @@ module.exports = {
   getBranches,
   postBranch,
   deleteBranch,
-  merge,
+  createMergeBranch,
+  mergeBranches,
   getCachePath,
 };

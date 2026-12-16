@@ -1,9 +1,9 @@
 const debug = require('debug')('returnMsg');
 
-module.exports = function returnMsg(req, res) {
+module.exports = function returnMsg(req, res, next) {
   debug('>>returnMsg');
   if (req.error) {
-    debug(' => req.error');
+    debug(' => req.error', req.error);
     res.status(req.error.code ? req.error.code : 500)
       .json(req.error.json ? req.error.json : req.error);
   } else if (req.result.json) {
@@ -20,5 +20,8 @@ module.exports = function returnMsg(req, res) {
   } else if (req.result.filePath) {
     debug(` => req.result.filePath: ${req.result.filePath}`);
     res.status(req.result.code).download(req.result.filePath);
+  }
+  if (req.shouldCallNext) {
+    next();
   }
 };

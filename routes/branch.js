@@ -82,15 +82,33 @@ router.post('/:idBranch/merge',
       .custom((arrayBrIds, { req }) => arrayBrIds.every((id) => id !== req.params.idBranch))
       .withMessage('idBrToMerge ne doit pas contenir idBranch.')
       .bail()
-      .custom((arrayBrIds, { req }) => arrayBrIds.every((id) => req.result.getBranches.includes(id)))
+      .custom((arrayBrIds, { req }) => arrayBrIds.every(
+        (id) => req.result.getBranches.includes(id),
+      ))
       .withMessage(createErrMsg.invalidParameter('idBrToMerge'))
       .bail(),
   ],
   validateParams,
   branch.getCachePath,
   cache.getOverviews,
-  branch.merge,
+  branch.createMergeBranch,
   pgClient.close,
-  returnMsg);
+  (req, res, next) => {
+    // Creation of the variable enabling asynchronous processing after the `returnMsg` statement.
+    req.shouldCallNext = true;
+    next();
+  },
+  returnMsg,
+  /*
+  Continuation of the branch merge process,
+  carried out asynchronously via the POST/:idBranch/merge endpoint.
+  The process can be tracked using the process ID 'idProcess'.
+  */
+  pgClient.open,
+  branch.mergeBranches,
+  pgClient.close,
+  () => {
+    // End of treatment: end of the router.
+  });
 
 module.exports = router;
