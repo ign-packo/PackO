@@ -242,7 +242,7 @@ describe('route/branch.js', () => {
         chai.request(app)
           .post(`/${9998}/merge`)
           .query({
-            name: 'merge',
+            nameBranch: 'merge',
             idBrToMerge: [99999],
           })
           .end((err, res) => {
@@ -261,7 +261,7 @@ describe('route/branch.js', () => {
         chai.request(app)
           .post(`/${idBranch[branchName]}/merge`)
           .query({
-            name: 'merge',
+            nameBranch: 'merge',
             idBrToMerge: [idBranch[branchName]],
           })
           .end((err, res) => {
@@ -285,14 +285,14 @@ describe('route/branch.js', () => {
           chai.request(app)
             .post(`/${idBranch[branchName]}/merge`)
             .query({
-              name: 'merge',
+              nameBranch: 'merge',
               idBrToMerge: [idBranch.orig],
             })
             .end((err, res) => {
               should.not.exist(err);
               res.should.have.status(200);
               const resJson = JSON.parse(res.text);
-              resJson.should.have.property('name').equal('merge');
+              resJson.should.have.property('nameBranch').equal('merge');
               resJson.should.have.property('idNewBranch');
               resJson.should.have.property('idProcess');
               done();
@@ -333,7 +333,7 @@ describe('route/branch.js', () => {
             chai.request(app)
               .post('/branch')
               .query({
-                name: branchName2,
+                nameBranch: branchName2,
                 idCache,
               })
               .end((err, res) => {
@@ -342,7 +342,7 @@ describe('route/branch.js', () => {
                 const resJson = JSON.parse(res.text);
                 resJson.should.have.property('id');
                 setIdBranch(branchName2, resJson.id);
-                resJson.should.have.property('name').equal(branchName2);
+                resJson.should.have.property('nameBranch').equal(branchName2);
                 done();
               });
           });
@@ -378,14 +378,14 @@ describe('route/branch.js', () => {
             chai.request(app)
               .post(`/${idBranch.orig}/merge`)
               .query({
-                name: mergeName,
+                nameBranch: mergeName,
                 idBrToMerge: [idBranch[branchName], idBranch[branchName2]],
               })
               .end((err, res) => {
                 should.not.exist(err);
                 res.should.have.status(200);
                 const resJson = JSON.parse(res.text);
-                resJson.should.have.property('name').equal(mergeName);
+                resJson.should.have.property('nameBranch').equal(mergeName);
                 resJson.should.have.property('idNewBranch');
                 resJson.should.have.property('idProcess');
                 setIdProcessus(mergeName, resJson.idProcess);
@@ -399,14 +399,14 @@ describe('route/branch.js', () => {
             chai.request(app)
               .post(`/${idBranch[branchName]}/merge`)
               .query({
-                name: 'merge3',
+                nameBranch: 'merge3',
                 idBrToMerge: [idBranch[branchName], idBranch.orig],
               })
               .end((err, res) => {
                 should.not.exist(err);
                 res.should.have.status(200);
                 const resJson = JSON.parse(res.text);
-                resJson.should.have.property('name').equal(mergeName);
+                resJson.should.have.property('nameBranch').equal(mergeName);
                 resJson.should.have.property('idNewBranch');
                 resJson.should.have.property('idProcess');
                 setIdProcessus(mergeName, resJson.idProcess);

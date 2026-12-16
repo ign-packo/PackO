@@ -7,7 +7,7 @@ const patch = require('./patch');
 const cog = require('../cog_path');
 const gdalProcessing = require('../gdal_processing');
 
-const NOM_MERGE_INTERSECT = 'intersection';
+const START_INTERSECT_FILENAME = 'result_intersection_';
 
 async function getBranches(req, _res, next) {
   debug('>>GET branches');
@@ -184,8 +184,8 @@ async function merge(req, res, next) {
     return;
   }
   const params = matchedData(req);
-  const { idBranch, idBrToMerge: idBranches, name } = params;
-  debug(idBranch, idBranches, name);
+  const { idBranch, idBrToMerge: idBranches, nameBranch } = params;
+  debug(idBranch, idBranches, nameBranch);
   let idNewBranch;
   let mergedPatches;
   // Check that the branches are on the same cache
@@ -204,7 +204,7 @@ async function merge(req, res, next) {
   // We start by creating a copy of the branch
   // with the correct name and a new ID
   try {
-    [idNewBranch, mergedPatches] = await initMergeBranch(req.client, name, idBranch,
+    [idNewBranch, mergedPatches] = await initMergeBranch(req.client, nameBranch, idBranch,
       req.cache_packo, req.overviews);
     debug('mergedPatches : ', mergedPatches);
   } catch (error) {
@@ -221,12 +221,16 @@ async function merge(req, res, next) {
   const nbBranches = idBranches.length;
   // As this may take a long time, we need to set up a process
   const idProcess = await db.createProcess(req.client, `0/${nbBranches} branch merged`,
-    `base: ${idBranch} + branch: ${idBranches} -> ${idNewBranch} (${name})`);
+    `base: ${idBranch} + branch: ${idBranches} -> ${idNewBranch} (${nameBranch})`);
   // It returns name, id branch and id of long-term process
-  req.result = { json: { name, idNewBranch, idProcess }, code: 200 };
-  // Terminates the current process but does not close the pgClient
-  req.noReleaseClient = true;
+  req.result = { json: { nameBranch, idNewBranch, idProcess }, code: 200 };
+  // Will terminates the current process but does not close the pgClient
   next();
+  /*
+  Continuation of the branch merge process,
+  carried out asynchronously via the POST/:idBranch/merge endpoint.
+  The process can be tracked using the process ID 'idProcess'.
+  */
   //  We apply the patches from the other branches to this new branch
   debug(`Loop on ids Branches ${idBranches}`);
   const intersectGeoJson = {
@@ -242,11 +246,11 @@ async function merge(req, res, next) {
 
   let status = 'succeed';
   try {
-    for (const [i, idBrProcess] of idBranches.entries()) {
+    for (const [i, idBrProcessed] of idBranches.entries()) {
       // Open a transaction for each branch operation
       await db.beginTransaction(req.client);
       // Processing a branch
-      const patches = await db.getActivePatches(req.client, idBrProcess);
+      const patches = await db.getActivePatches(req.client, idBrProcessed);
       debug('>>applyPatches', patches.features);
       // Cloning patches to modify one of them
       const patchToApply = {
@@ -294,7 +298,7 @@ async function merge(req, res, next) {
       debug('end to applyPatches');
       // Add patches applied to the patches in the branch
       mergedPatches.features = mergedPatches.features.concat(patches.features);
-      await db.updateProgress(req.client, idProcess, `${((i + 1))}/${nbBranches} branch merged`);
+      await db.updateProgress(req.client, idProcess, `${(i + 1)}/${nbBranches} branch merged`);
       await db.endTransaction(req.client, !(req.error));
     }
   } catch (error) {
@@ -311,9 +315,9 @@ async function merge(req, res, next) {
   } catch (error) {
     if (error.code !== 'EEXIST') debug(error);
   }
-  fs.writeFileSync(`${dir}/${NOM_MERGE_INTERSECT}_${idNewBranch}.geojson`,
+  fs.writeFileSync(`${dir}/${START_INTERSECT_FILENAME}${nameBranch}.geojson`,
     JSON.stringify(intersectGeoJson));
-  // Close final process
+  // Close final process and release client
   await db.endTransaction(req.client, !(req.error));
   req.client.release();
 }

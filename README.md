@@ -457,7 +457,7 @@ En pratique, PackO va effectuer les opérations suivantes :
 - Une fois que cette copie est prête, l'API envoie une réponse avec le nom et l'id de la nouvelle branche et l'id du processus long pour pouvoir suivre l'avancement du **merge** des autres branches.
 - PackO va ensuite appliquer tous les patches dans l'ordre des branches données **B2** puis **B3** etc jusqu'à **Bn** sur cette nouvelle branche. Cela va prendre du temps, puisqu'il faut rejouer chaque patch un par un dans l'ordre. Avec une vérification s’il y a des conflits avec les autres patches déjà présents et mettre à jour la progression du processus long afin d’indiquer l’avancement.
 - Lorsque les traitements de fusions sont terminés, la table processus est mis à jour avec la date de fin et son statut est passé à **succeed**.
-- Dans le cache, on retrouve un vecteur annexe "alertes_merge/intersection_<idBranch>" donnant le centroide de chaque intersection trouvées, permettant de localiser les conflits éventuels. Si aucune intersection n'est trouvée, ce vecteur sera vide.
+- Dans le cache, on retrouve un vecteur annexe "alertes_merge/result_intersection_<nameBranch>" donnant le centroide de chaque intersection trouvées, permettant de localiser les conflits éventuels. Si aucune intersection n'est trouvée, ce vecteur sera vide.
 
 Il n'y a actuellement pas d'interface pour faire le **merge** depuis iTowns, il faut utiliser la doc devellopeur (swagger) : 
 ````

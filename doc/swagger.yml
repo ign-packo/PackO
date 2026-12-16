@@ -235,13 +235,13 @@ paths:
       parameters:
         - in: path
           name: idBranch
-          description: Identifiant de la branche de base pour effectuer la fussion
+          description: Identifiant de la branche de base pour effectuer la fusion
           required: true
           schema:
             type: integer
         - in: query
           name: idBrToMerge
-          description: Les identifiants des branches dans l'ordre à les fusionner
+          description: Les identifiants des branches dans l'ordre de fusion
           required: true
           schema:
             type: array
@@ -250,7 +250,7 @@ paths:
           style: form
           explode: true
         - in: query
-          name: name
+          name: nameBranch
           description: Nom de la nouvelle branche
           required: true
           schema:
