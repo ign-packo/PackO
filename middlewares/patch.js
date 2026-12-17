@@ -12,7 +12,6 @@ const db = require('../db/db');
 const gjson = require('../db/geojson');
 
 const ozExe = process.env.OZEXE;
-let dirTmp = '';
 
 function getSlabs(coordinates, overviews, borderMeters = 0) {
   const BBox = {};
@@ -493,7 +492,6 @@ async function processSemiAutoPatch(pgClient, slabs, feature, overviews, infoRgb
     applyOzcpp));
   debug('', promisesCheckFile.length, 'patchs à appliquer.');
   const urlOutputData = `${dirCache}/result_ozcpp_idBr${idBranch}`;
-  dirTmp = urlOutputData;
   debug('~Promise.all');
   const patchOnSlabs = await Promise.all(promisesCheckFile);
   // Traitement par OzCppExe
@@ -505,6 +503,12 @@ async function processSemiAutoPatch(pgClient, slabs, feature, overviews, infoRgb
     const outputUrl = createUrlOutputSemiAuto(urlOutputData, idBranch, patch);
     renameSlab(dirCache, idBranch, { ...patch, ...outputUrl }, patchInserted.num);
   });
+  try { // Delete result folder of Ozcpp
+    fs.rmdirSync(urlOutputData, { recursive: true, force: true });
+    debug(`Suppression '${urlOutputData}' OK`);
+  } catch (err) {
+    debug(err);
+  }
   await insertPatchPromise;
   return slabs;
 }
@@ -578,17 +582,6 @@ function postPatch(req, _res, next) {
     })
     .finally(() => {
       debug('Fin de POST patch');
-      if (fs.existsSync(dirTmp)) {
-        if (fs.lstatSync(dirTmp).isDirectory()) {
-          try {
-            fs.rmdirSync(dirTmp, { recursive: true, force: true });
-            debug(`Suppression '${dirTmp}' OK`);
-          } catch (err) {
-            debug(err);
-            return;
-          }
-        }
-      }
       next();
     });
 }
