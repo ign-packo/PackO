@@ -7,7 +7,7 @@ const createErrMsg = require('../paramValidation/createErrMsg');
 const cache = require('../middlewares/cache');
 const branch = require('../middlewares/branch');
 const pgClient = require('../middlewares/pgClient');
-const returnMsg = require('../middlewares/returnMsg');
+const { returnMsg, returnMsgAndNext } = require('../middlewares/returnMsg');
 
 router.get('/branches',
   pgClient.open,
@@ -73,16 +73,16 @@ router.post('/:idBranch/merge',
       .exists().withMessage(createErrMsg.missingParameter('idBrToMerge'))
       .bail()
       .customSanitizer((value) => (Array.isArray(value) ? value : [value]).map(Number))
-      .custom((arrayBrIds) => arrayBrIds.every((id) => Number.isInteger(id)))
+      .custom((BranchIds) => BranchIds.every((id) => Number.isInteger(id)))
       .withMessage(createErrMsg.InvalidEntity('idBrToMerge', 'integer'))
       .bail()
-      .custom((arrayBrIds) => new Set(arrayBrIds).size === arrayBrIds.length)
+      .custom((BranchIds) => new Set(BranchIds).size === BranchIds.length)
       .withMessage(createErrMsg.invalidParameter('idBrToMerge (doublons)'))
       .bail()
-      .custom((arrayBrIds, { req }) => arrayBrIds.every((id) => id !== req.params.idBranch))
+      .custom((BranchIds, { req }) => BranchIds.every((id) => id !== req.params.idBranch))
       .withMessage('idBrToMerge ne doit pas contenir idBranch.')
       .bail()
-      .custom((arrayBrIds, { req }) => arrayBrIds.every(
+      .custom((BranchIds, { req }) => BranchIds.every(
         (id) => req.result.getBranches.includes(id),
       ))
       .withMessage(createErrMsg.invalidParameter('idBrToMerge'))
@@ -93,22 +93,17 @@ router.post('/:idBranch/merge',
   cache.getOverviews,
   branch.createMergeBranch,
   pgClient.close,
-  (req, res, next) => {
-    // Creation of the variable enabling asynchronous processing after the `returnMsg` statement.
-    req.shouldCallNext = true;
-    next();
-  },
-  returnMsg,
+  returnMsgAndNext,
   /*
-  Continuation of the branch merge process,
-  carried out asynchronously via the POST/:idBranch/merge endpoint.
+  Continuation of the branch merge process, carried out asynchronously.
   The process can be tracked using the process ID 'idProcess'.
   */
   pgClient.open,
   branch.mergeBranches,
   pgClient.close,
   () => {
-    // End of treatment: end of the router.
+    // Final middleware to complete the process.
+    // To ensure that the `next` call in `pgClient.close` correctly finds a middleware.
   });
 
 module.exports = router;

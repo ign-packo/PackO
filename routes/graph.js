@@ -7,7 +7,7 @@ const validateParams = require('../paramValidation/validateParams');
 const createErrMsg = require('../paramValidation/createErrMsg');
 const graph = require('../middlewares/graph');
 const pgClient = require('../middlewares/pgClient');
-const returnMsg = require('../middlewares/returnMsg');
+const { returnMsg } = require('../middlewares/returnMsg');
 
 router.get('/:idBranch/graph',
   pgClient.open,

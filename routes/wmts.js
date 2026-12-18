@@ -7,7 +7,7 @@ const cache = require('../middlewares/cache');
 const branch = require('../middlewares/branch');
 const wmts = require('../middlewares/wmts');
 const pgClient = require('../middlewares/pgClient');
-const returnMsg = require('../middlewares/returnMsg');
+const { returnMsg } = require('../middlewares/returnMsg');
 
 // 06-121r3_OGC_Web_Services_Common_Specification_version_1.1.0_with_Corrigendum
 // section 11.5.2

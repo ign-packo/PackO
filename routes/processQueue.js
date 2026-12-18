@@ -2,7 +2,7 @@ const { param } = require('express-validator');
 const router = require('express').Router();
 const createErrMsg = require('../paramValidation/createErrMsg');
 const pgClient = require('../middlewares/pgClient');
-const returnMsg = require('../middlewares/returnMsg');
+const { returnMsg } = require('../middlewares/returnMsg');
 const processQueue = require('../middlewares/processQueue');
 const validateParams = require('../paramValidation/validateParams');
 

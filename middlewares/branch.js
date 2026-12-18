@@ -7,7 +7,7 @@ const patch = require('./patch');
 const cog = require('../cog_path');
 const gdalProcessing = require('../gdal_processing');
 
-const START_INTERSECT_FILENAME = 'result_intersection_';
+const INTERSECT_PREFIX_FILENAME = 'result_intersection_';
 
 async function getBranches(req, _res, next) {
   debug('>>GET branches');
@@ -216,7 +216,6 @@ async function createMergeBranch(req, res, next) {
     `base: ${idBranch} + branch: ${idBranches} -> ${idNewBranch} (${nameBranch})`);
   // It returns name, id branch and id of long-term process
   req.result = { json: { nameBranch, idNewBranch, idProcess }, code: 200 };
-  // Will terminates the current process but does not close the pgClient
   next();
 }
 
@@ -243,10 +242,11 @@ async function mergeBranches(req, res, next) {
   };
 
   let status = 'succeed';
+  const nbBranches = idBranches.length;
   try {
-    for (const [i, idBrProcessed] of idBranches.entries()) {
+    for (let i = 0; i < nbBranches; i += 1) {
       // Processing a branch
-      const patches = await db.getActivePatches(req.client, idBrProcessed);
+      const patches = await db.getActivePatches(req.client, idBranches[i]);
       debug('>>applyPatches', patches.features);
       // Cloning patches to modify one of them
       const patchToApply = {
@@ -295,7 +295,7 @@ async function mergeBranches(req, res, next) {
       // Add patches applied to the patches in the branch
       req.mergedPatches.features = req.mergedPatches.features.concat(patches.features);
       await db.updateProgress(req.client, req.result.json.idProcess,
-        `${(i + 1)}/${idBranches.length} branch merged`);
+        `${i + 1}/${nbBranches} branch merged`);
 
       // Open a transaction for each branch operation
       // middleware pgClient.open, begin the transaction before this middleware
@@ -316,7 +316,7 @@ async function mergeBranches(req, res, next) {
   } catch (error) {
     if (error.code !== 'EEXIST') debug(error);
   }
-  fs.writeFileSync(`${dir}/${START_INTERSECT_FILENAME}${nameBranch}.geojson`,
+  fs.writeFileSync(`${dir}/${INTERSECT_PREFIX_FILENAME}${nameBranch}.geojson`,
     JSON.stringify(intersectGeoJson));
   next();
 }

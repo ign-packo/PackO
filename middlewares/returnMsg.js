@@ -1,6 +1,6 @@
 const debug = require('debug')('returnMsg');
 
-module.exports = function returnMsg(req, res, next) {
+function returnMsg(req, res) {
   debug('>>returnMsg');
   if (req.error) {
     debug(' => req.error', req.error);
@@ -21,7 +21,14 @@ module.exports = function returnMsg(req, res, next) {
     debug(` => req.result.filePath: ${req.result.filePath}`);
     res.status(req.result.code).download(req.result.filePath);
   }
-  if (req.shouldCallNext) {
-    next();
-  }
+}
+
+function returnMsgAndNext(req, res, next) {
+  returnMsg(req, res);
+  next();
+}
+
+module.exports = {
+  returnMsg,
+  returnMsgAndNext,
 };

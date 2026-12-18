@@ -6,7 +6,7 @@ const fs = require('fs');
 
 const validateParams = require('../paramValidation/validateParams');
 const createErrMsg = require('../paramValidation/createErrMsg');
-const returnMsg = require('../middlewares/returnMsg');
+const { returnMsg } = require('../middlewares/returnMsg');
 
 router.get('/json/:typefile', [
   param('typefile')
