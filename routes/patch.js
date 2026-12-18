@@ -8,7 +8,7 @@ const validateParams = require('../paramValidation/validateParams');
 const createErrMsg = require('../paramValidation/createErrMsg');
 const patch = require('../middlewares/patch');
 const pgClient = require('../middlewares/pgClient');
-const returnMsg = require('../middlewares/returnMsg');
+const { returnMsg } = require('../middlewares/returnMsg');
 
 // Encapsulation des informations du requestBody dans une nouvelle clé 'keyName' ("body" par defaut)
 function encapBody(req, _res, next) {

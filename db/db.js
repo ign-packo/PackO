@@ -68,20 +68,10 @@ async function insertListOpi(pgClient, idCache, listOpi) {
 async function getCache(pgClient, idBranch) {
   debug(`~~getCache (idBranch: ${idBranch})`);
   const results = await pgClient.query(
-    'SELECT c.id, c.path FROM branches b, caches c WHERE b.id_cache = c.id AND b.id = $1',
+    'SELECT c.id, c.path, c.crs FROM branches b, caches c WHERE b.id_cache = c.id AND b.id = $1',
     [idBranch],
   );
   if (results.rowCount === 1) return results.rows[0];
-  throw new Error('idBranch non valide');
-}
-
-async function getCachePath(pgClient, idBranch) {
-  debug(`    ~~getCachePath (idBranch: ${idBranch})`);
-  const results = await pgClient.query(
-    'SELECT c.path FROM branches b, caches c WHERE b.id_cache = c.id AND b.id = $1',
-    [idBranch],
-  );
-  if (results.rowCount === 1) return results.rows[0].path;
   throw new Error('idBranch non valide');
 }
 
@@ -136,7 +126,7 @@ async function getActivePatches(pgClient, idBranch, nbPatches) {
     + 'FROM branches b '
     + 'JOIN caches c ON b.id_cache = c.id '
     + "WHERE b.id = $1), ':', '::'))), "
-    + "'features', json_agg(ST_AsGeoJSON(s.*)::json ORDER BY s.num DESC) "
+    + "'features', json_agg(ST_AsGeoJSON(s.*)::json ORDER BY s.num ASC) "
     + 'FILTER (WHERE s.id IS NOT NULL)) '
     + 'FROM ( '
     + ' SELECT '
@@ -482,18 +472,31 @@ async function getProcesses(pgClient) {
   return results.rows;
 }
 
-async function createProcess(pgClient, description) {
+async function createProcess(pgClient, initProgress, description) {
   debug('~~createProcess');
 
-  const sql = format('INSERT INTO processes (start_date, description) VALUES (NOW(), %L) RETURNING id', description);
-  debug(sql);
+  const query = 'INSERT INTO processes (start_date, result, description) VALUES (NOW(), $1, $2) RETURNING id';
+  debug(query);
   const results = await pgClient.query(
-    sql,
+    query,
+    [initProgress, description],
   );
   if (results.rowCount !== 1) {
     throw new Error('failed to create process');
   }
   return results.rows[0].id;
+}
+
+async function updateProgress(pgClient, idProcess, result) {
+  debug('~~updateProgress');
+
+  const query = 'UPDATE processes SET result=$1 WHERE id=$2';
+  debug(query);
+
+  await pgClient.query(
+    query,
+    [result, idProcess],
+  );
 }
 
 async function finishProcess(pgClient, status, idProcess, result) {
@@ -593,7 +596,6 @@ module.exports = {
   insertCache,
   deleteCache,
   insertListOpi,
-  getCachePath,
   getBranches,
   // getIdCacheFromPath,
   insertBranch,
@@ -615,6 +617,7 @@ module.exports = {
   deleteLayer,
   getProcesses,
   createProcess,
+  updateProgress,
   finishProcess,
   getFeatures,
   updateAlert,

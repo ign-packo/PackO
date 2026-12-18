@@ -6,6 +6,11 @@ const uuid = require('uuid');
 
 const NODATA = { RGB: [0, 0, 0], IR: 0 };
 const defaultImage = {};
+// Number of pixels used for the merge intersection buffer
+const PX_BUFFER = {
+  MANUEL: 5,
+  AUTO: 30,
+};
 
 if (process.env.PROJ_LIB !== undefined) {
   // const projPath = path.resolve(__dirname, './node_modules/gdal-async/deps/libproj/proj/data');
@@ -346,7 +351,36 @@ function processPolygonPatchAsync(patch, blocSize) {
   });
 }
 
+function getBufferToIntersect(typeFeature, resolution) {
+  if (typeFeature) {
+    return PX_BUFFER.AUTO * resolution;
+  }
+  return PX_BUFFER.MANUEL * resolution;
+}
+
+function geometriesIntersection(geometry1, typeFeature1, geometry2, typeFeature2,
+  epsg, resolution) {
+  // Creating a GDAL geometry
+  const geom1 = gdal.Geometry.fromGeoJson(geometry1);
+  const geom2 = gdal.Geometry.fromGeoJson(geometry2);
+  // Adding the projection to the geometries
+  geom1.srs = gdal.SpatialReference.fromEPSG(epsg);
+  geom2.srs = gdal.SpatialReference.fromEPSG(epsg);
+
+  const segments = 30;// Number of segments used to approximate the arcs in the buffer
+  const bufferedA = geom1.buffer(
+    getBufferToIntersect(typeFeature1, resolution),
+    segments,
+  );
+  const bufferedB = geom2.buffer(
+    getBufferToIntersect(typeFeature2, resolution),
+    segments,
+  );
+  return bufferedA.intersection(bufferedB);
+}
+
 exports.getTileEncoded = getTileEncoded;
 exports.getColor = getColor;
 exports.getDefaultEncoded = getDefaultEncoded;
 exports.processPolygonPatchAsync = processPolygonPatchAsync;
+exports.geometriesIntersection = geometriesIntersection;
